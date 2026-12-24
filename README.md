@@ -10,7 +10,7 @@
 
 A short 3D film of one impossible puzzle box, made in Blender in the spirit of the Pandorics series by Eric Gross. The box is themed on Mormon esotericism and Vajrayana Buddhism, fused so that each form reads as the other: a beehive that is a stupa, a Nauvoo sunstone that is a lotus mandala, a prayer circle that is a dharma wheel, a seer stone that is the jewel in the lotus.
 
-![Twelve moments from the finished film](images/00-overview-small-whole-film-at-a-glance.jpg)
+![Nine moments from the finished film](images/00-overview-small-whole-film-at-a-glance.jpg)
 
 ## What is here
 
