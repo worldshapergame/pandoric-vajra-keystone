@@ -64,7 +64,7 @@ def state(t):
     p['gate'] = ramp(t, C['gate'], C['gate1'])
     # light levels: key, red fill, silver rim, front strip, top
     dim = 1 - .30 * ramp(t, C['glow'], C['glow'] + 3)
-    k = dict(floor=(.75 * ramp(t, .1, 3.0), .6 * ramp(t, .4, 3.2), 1.1 * ramp(t, -.6, 2.2), .3 * ramp(t, 0, 3), .4 * ramp(t, 0, 3)), title=(.8, .7, .8, .5, .7), orbit=(1, 1, 1, .8, .8), sun=(1.0, 1.3, .8, .9, .6), key=(1, 1, 1, 1, .9), gears=(1.1, 1.2, .9, .8, .7), faces=(1, 1.1, 1, .8, .8)).get(n, (1.05, .62, 1, .95, .85))
+    k = dict(floor=(.75 * ramp(t, .1, 3.0), .6 * ramp(t, .4, 3.2), 1.1 * ramp(t, -.6, 2.2), .3 * ramp(t, 0, 3), .4 * ramp(t, 0, 3)), title=(.8, .7, .8, .5, .7), orbit=(1, 1, 1, .8, .8), sun=(1.0, 1.3, .8, .9, .6), key=(1, 1, 1, 1, .9), gears=(1.1, 1.2, .9, .8, .7), faces=(1, 1.1, 1, .8, .8), prongs=(1.25, 1.15, 1.7, 1.1, 1.0)).get(n, (1.05, .62, 1, .95, .85))
     fo = 1 - ramp(t, C['fade'], SHOTS['final'][1] - .15)
     p['L'] = tuple(x * dim * fo for x in k); p['glow'] *= fo; p['rays'] *= fo; p['studio'] = .8 * (dim if n != 'floor' else .45 * ramp(t, 0, 3.0)) * fo
     return p
@@ -88,7 +88,9 @@ def cam(t):
     if n == 'gimbal': return pol(L(3.55, 2.75), L(-52, -28), L(1.75, 1.28)), (0, 0, L(.94, 1.03)), 46, 2.8, pol(.40, L(-52, -28), 1.05), 0
     if n == 'lotus': return pol(L(2.9, 2.35), L(-24, 10), L(4.0, 4.05)), (0, 0, L(2.0, 2.06)), 48, 4, pol(.30, L(-24, 10), 2.05), 0
     if n == 'hive': return pol(L(5.0, 5.5), L(-42, -26), L(1.45, 2.35)), (0, 0, L(.98, 1.55)), 44, 4, pol(.45, L(-42, -26), L(1.0, 1.7)), 0
-    if n == 'prongs': return pol(L(7.0, 7.3), L(-62, -44), L(1.50, 2.55)), (0, 0, L(2.10, 1.95)), 38, 5.6, pol(1.0, L(-62, -44), 2.1), 0
+    if n == 'prongs':                                                                    # starts near the hinge, gives the arms room to swing, then leans in as the tips meet
+        q = (t - a) / (b - a); d = 5.6 + 1.9 * ss(q / .40) - 1.62 * ss((q - .45) / .55); z = L(1.75, 2.75); tz = 1.80 + .34 * ss(q / .5) + .22 * ss((q - .4) / .6)
+        return pol(d, L(-64, -36), z), (0, 0, tz), 38, 5.6, pol(1.0, L(-64, -36), 2.1), 0
     if n == 'core': return pol(L(3.5, 2.55), L(-54, -32), L(3.0, 2.72)), (0, 0, L(2.20, 2.19)), 55, 3.2, pol(.20, L(-54, -32), 2.16), 0
     if n == 'palace': return pol(L(7.8, 5.2), L(-62, -35), L(2.5, 8.6)), (0, 0, L(1.45, 1.0)), L(40, 35), 5.6, (0, 0, 1.9), 0
     u = soft(min(1, (t - a) / (b - a) / .78)); L = lambda x, y: lerp(x, y, u)          # comes to rest square to the front gate

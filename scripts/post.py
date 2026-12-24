@@ -27,9 +27,9 @@ def project(t, p):
 rng = np.random.default_rng(11); GR = cv2.GaussianBlur(rng.standard_normal((H + 256, W + 256, 3)).astype(np.float32), (0, 0), .75); GR /= GR.std(); GR = .8 * GR.mean(2, keepdims=True) * 1.5 + .35 * GR
 X, Y = grid(H, W); VIG = 1 - .50 * np.clip((((X - W / 2) / (W / 2)) ** 2 * .62 + ((Y - H / 2) / (H / 2)) ** 2 * .48), 0, 1.3) ** 1.35
 
-def finish(c, f, shot):
-    """linear picture -> log code values (uint16)"""
-    t = f / film.FPS; c = c * GAIN.get(shot, 1)
+def bloom(c, f, shot):
+    """light spilling around bright parts, and the shafts from the stone, at quarter size"""
+    t = f / film.FPS
     q = cv2.resize(c, (W // 4, H // 4), interpolation=cv2.INTER_AREA); hot = q * np.clip((q.max(2, keepdims=True) - .55) / 1.2, 0, 1); hot = np.minimum(hot, 6)
     glow = .085 * cv2.GaussianBlur(hot, (0, 0), 3) + .055 * cv2.GaussianBlur(hot, (0, 0), 11) * np.array((1.25, .85, .60), np.float32) + .045 * cv2.GaussianBlur(hot, (0, 0), 34) * np.array((1.5, .60, .32), np.float32)
     s = film.state(t) if shot in ('core', 'palace', 'final') else None
@@ -40,6 +40,12 @@ def finish(c, f, shot):
         for i in range(R): acc = acc * .984 + pol[:, i] * .016; out[:, i] = acc
         out = cv2.GaussianBlur(out, (0, 0), 1.2); ray = cv2.warpPolar(out, (W // 4, H // 4), (x, y), R, cv2.WARP_POLAR_LINEAR | cv2.WARP_FILL_OUTLIERS | cv2.WARP_INVERSE_MAP)
         glow = glow + ray * np.array((1.0, .74, .42), np.float32) * .80 * s['glow']
+    return glow
+
+def finish(c, f, shot, spill=None):
+    """linear picture -> log code values (uint16)"""
+    t = f / film.FPS; c = c * GAIN.get(shot, 1); glow = bloom(c, f, shot)
+    if spill is not None: glow = glow * float(np.clip(spill / max(glow.mean(), 1e-6), .6, 1.6))                                              # a few bright points decide the glow: carry its strength smoothly between rendered frames
     c = (c + cv2.resize(glow, (W, H), interpolation=cv2.INTER_CUBIC)) * VIG[..., None]
     if shot == 'title':
         a, b = film.SHOTS['title']; k = film.ramp(t, a, a + .6) * (1 - film.ramp(t, b - .5, b - .04)); v = film.ramp(t, a + .5, a + 1.4) * (1 - film.ramp(t, b - .8, b - .15)); g, al = cards.title_card((t - a) / (b - a))
@@ -61,13 +67,22 @@ def end_frames(only=None):
 
 def crisp(c):
     """how much fine detail the eye would see in a linear picture"""
-    l = np.maximum(c, 0) @ np.array((.2126, .7152, .0722), np.float32); g = np.sqrt(l / (l + .6)); return float(cv2.Laplacian(cv2.GaussianBlur(g, (0, 0), 1.0), cv2.CV_32F).std())
+    return float(cv2.Laplacian(cv2.GaussianBlur(tone(c), (0, 0), 1.0), cv2.CV_32F).std())
+
+def tone(c): l = np.maximum(c, 0) @ np.array((.2126, .7152, .0722), np.float32); return np.sqrt(l / (l + .6))
+
+def level(c, want):
+    """give a synthesised frame the brightness that lies between the rendered frames around it, so light does not pulse"""
+    c = np.maximum(c, 0); m = float(tone(c).mean())
+    if m < 1e-5: return c
+    return c * float(np.clip(1 + .04 * (want - m) / max(float(tone(c * 1.04).mean()) - m, 1e-6), .92, 1.08))
 
 def match(c, want):
     """give a synthesised frame the same crispness as the rendered frames around it, so detail does not pulse"""
     s0 = crisp(c)
     if s0 < 1e-5: return c
-    hf = c - cv2.GaussianBlur(c, (0, 0), .8); s1 = crisp(np.maximum(c + .3 * hf, 0)); return np.maximum(c + float(np.clip(.3 * (want - s0) / max(s1 - s0, 1e-6), -.7, .8)) * hf, 0)
+    c = np.maximum(c, 0); l = np.log(c @ np.array((.2126, .7152, .0722), np.float32) + .02); hf = (l - cv2.GaussianBlur(l, (0, 0), .8))[..., None]                 # as a ratio: a sharper edge must not pull its dark side to pure black
+    s1 = crisp(c * np.exp(.3 * hf)); return c * np.exp(float(np.clip(.3 * (want - s0) / max(s1 - s0, 1e-6), -.7, 1.2)) * hf)
 
 def shot_frames(rd, shot):
     fr = frames(shot, rd); raw, done = {}, {}
@@ -77,7 +92,7 @@ def shot_frames(rd, shot):
     def clean(i):                                                                # a rendered frame steadied by its neighbours
         if i not in done:
             p, n = i > 0, i + 1 < len(fr); r = get(i)
-            c = steady(r, get(i - 1) if p else None, get(i + 1) if n else None, fr[i] - fr[i - 1] if p else 0, fr[i + 1] - fr[i] if n else 0, .5); done[i] = (c, r[1], r[2]), crisp(c)
+            c = steady(r, get(i - 1) if p else None, get(i + 1) if n else None, fr[i] - fr[i - 1] if p else 0, fr[i + 1] - fr[i] if n else 0, .5); done[i] = (c, r[1], r[2]), np.array((crisp(c), tone(c).mean(), bloom(c * GAIN.get(shot, 1), fr[i], shot).mean()))
         return done[i]
     for i, f in enumerate(fr):
         for d in (raw, done):
@@ -86,7 +101,7 @@ def shot_frames(rd, shot):
         if i + 1 < len(fr):
             n = fr[i + 1] - f
             if n > 1: B, sb = clean(i + 1)
-            for k in range(1, n): yield f + k, finish(match(between(A, B, k, n), sa + (sb - sa) * k / n), f + k, shot)
+            for k in range(1, n): w = sa + (sb - sa) * k / n; yield f + k, finish(level(match(between(A, B, k, n), w[0]), w[1]), f + k, shot, w[2])
 
 def pipe(cube, args): return subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb48le', '-s', f'{W}x{H}', '-r', '24', '-i', '-', '-vf', f'lut3d={cube}:interp=tetrahedral'] + args, stdin=subprocess.PIPE)
 
