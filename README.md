@@ -2,9 +2,8 @@
 
 **Watch the film (1:35, version 2)**
 
-- [Play in the browser or download (temp.sh)](https://temp.sh/MiLUA/Pandoric-The-Vajra-Keystone.mp4)
-- [Mirror (gofile.io)](https://gofile.io/d/riGs7T0U)
-- The temp.sh link lasts three days, until 27 December 2026. The gofile copy also goes away in time if nobody opens it.
+- [Play or download (gofile.io)](https://gofile.io/d/riGs7T0U): tap Preview to play
+- [Mirror (filebin.net)](https://filebin.net/1ceef3e0419003cc04/Pandoric-The-Vajra-Keystone.mp4): tap Proceed to download and it plays. Lasts until 30 December 2026
 - [From this repository](https://github.com/worldshapergame/pandoric-vajra-keystone/raw/main/artifacts/Pandoric-The-Vajra-Keystone.mp4) once the video file has been pushed, see [docs/VERSIONS.md](docs/VERSIONS.md)
 
 > Raised from beneath a temple that was never finished, and claimed by a monastery that was never mapped. Its builders called it the Keystone. Its keepers, the Thunderbolt. Both left the same warning: it does not open. It only shows that you were already inside.
